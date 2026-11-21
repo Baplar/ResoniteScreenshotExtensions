@@ -8,7 +8,7 @@ namespace ResoniteScreenshotExtensions;
 
 public static class MetadataInjector
 {
-    public static byte[] InjectXmp(byte[] originalBytes, ResoniteScreenshotExtensions.ImageFormat format, Metadata metadata, int width, int height, bool isTransparent, bool embedStandardExifTags = false)
+    public static byte[] InjectXmp(byte[] originalBytes, ResoniteScreenshotExtensions.ImageFormat format, PhotoMetadata metadata, int width, int height, bool isTransparent, bool embedStandardExifTags = false)
     {
         try
         {

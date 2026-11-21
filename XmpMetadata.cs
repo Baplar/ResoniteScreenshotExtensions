@@ -46,7 +46,7 @@ public static class XmpMetadata
         return XElement.Parse(xmlStr);
     }
 
-    static void SerializeMetadataUser(XElement element, MetadataUser user)
+    static void SerializeMetadataUser(XElement element, UserRef user)
     {
         var ns = XNamespace.Get(thisModNamespaceV2);
         void SetAttributeStr(string name, string? value)
@@ -54,9 +54,9 @@ public static class XmpMetadata
             element.SetAttributeValue(ns + name, value != null ? EscapeUnicode(value) : null);
         }
 
-        SetAttributeStr("U-Id", user.Id);
-        SetAttributeStr("U-Name", user.Name);
-        SetAttributeStr("U-MachineId", user.MachineId);
+        SetAttributeStr("U-Id", user.LinkedCloudId);
+        SetAttributeStr("U-Name", user.Target?.UserName);
+        SetAttributeStr("U-MachineId", user.LinkedMachineId);
     }
 
     static MetadataUser DeserializeMetadataUser(XElement element)
@@ -83,7 +83,7 @@ public static class XmpMetadata
         );
     }
 
-    static void SerializeMetadataUserInfo(XElement element, MetadataUserInfo userInfo)
+    static void SerializeMetadataUserInfo(XElement element, AssetMetadata.UserInfo userInfo)
     {
         var ns = XNamespace.Get(thisModNamespaceV2);
         void SetAttribute(string name, object? value)
@@ -124,7 +124,7 @@ public static class XmpMetadata
         );
     }
 
-    static void SerializeMetadata(XElement element, Metadata metadata)
+    static void SerializeMetadata(XElement element, PhotoMetadata metadata)
     {
         var ns = XNamespace.Get(thisModNamespaceV2);
         void SetAttributeStr(string name, string? value)
@@ -137,7 +137,7 @@ public static class XmpMetadata
         }
 
         SetAttributeStr("LocationName", metadata.LocationName);
-        SetAttributeStr("LocationURL", metadata.LocationURL);
+        SetAttributeStr("LocationURL", metadata.LocationURL.Value?.ToString());
 
         var host = new XElement(ns + "LocationHost");
         SerializeMetadataUser(host, metadata.LocationHost);
@@ -172,34 +172,35 @@ public static class XmpMetadata
         SetAttribute("StereoLayout", metadata.StereoLayout);
     }
 
-    static void SerializeStandardExifMetadata(XElement element, Metadata metadata)
+    static void SerializeStandardExifMetadata(XElement element, PhotoMetadata metadata)
     {
         var ns = XNamespace.Get(thisModNamespaceV2);
         void SetAttributeStr(string name, string? value)
         {
-            if (value != null) {
+            if (value != null)
+            {
                 element.SetAttributeValue(ns + name, EscapeUnicode(value));
             }
         }
         SetAttributeStr("Software", "Resonite Screenshot Extensions");
-        SetAttributeStr("DateTime", metadata.TimeTaken.ToString("yyyy:MM:dd HH:mm:ss"));
+        SetAttributeStr("DateTime", metadata.TimeTaken.Value.ToString("yyyy:MM:dd HH:mm:ss"));
         SetAttributeStr("ImageDescription", SerializeDescription(metadata));
         SetAttributeStr("Make", metadata.CameraManufacturer);
         SetAttributeStr("Model", metadata.CameraModel);
-        SetAttributeStr("Artist", metadata.TakenBy.Name);
+        SetAttributeStr("Artist", metadata.TakenBy.Target?.UserName);
     }
 
-    static string SerializeDescription(Metadata metadata)
+    static string SerializeDescription(PhotoMetadata metadata)
     {
         // Sort alphabetically
         string[] visibleUsers = metadata.UserInfos
-            .Select(u => u.User.Name)
+            .Select(u => UsernameFromUserRef(u.User))
             .Order()
             .ToArray()!;
 
-        bool isSelfie = visibleUsers.Contains(metadata.TakenBy.Name);
-		string baseText = $"A Resonite {(isSelfie ? "selfie" : "photo")} taken by {metadata.TakenBy.Name} in {metadata.LocationName}";
-		string formattedUsers = ".";
+        bool isSelfie = visibleUsers.Contains(UsernameFromUserRef(metadata.TakenBy));
+        string baseText = $"A Resonite {(isSelfie ? "selfie" : "photo")} taken by {UsernameFromUserRef(metadata.TakenBy)} in {metadata.LocationName}";
+        string formattedUsers = ".";
 
         if (visibleUsers.Length == 1)
         {
@@ -218,6 +219,10 @@ public static class XmpMetadata
         }
 
         return $"{baseText}{formattedUsers}";
+    }
+
+    static string UsernameFromUserRef(UserRef user) {
+        return user.Target?.UserName ?? user.LinkedCloudId;
     }
 
     static Metadata DeserializeMetadata(XElement element)
@@ -295,7 +300,7 @@ public static class XmpMetadata
         );
     }
 
-    static void AddRdfDescription(XElement xmpRoot, Metadata metadata, bool embedStandardExifTags = false)
+    static void AddRdfDescription(XElement xmpRoot, PhotoMetadata metadata, bool embedStandardExifTags = false)
     {
         var rdfNS = XNamespace.Get(rdfPrefixNamespace);
         var rdfName = rdfNS + "RDF";
@@ -314,7 +319,7 @@ public static class XmpMetadata
         rdf!.Add(description);
     }
 
-    public static void UpsertPhotoMetadata(FreeImageBitmap bmp, Metadata metadata)
+    public static void UpsertPhotoMetadata(FreeImageBitmap bmp, PhotoMetadata metadata)
     {
         var fiMeta = bmp.Metadata;
         fiMeta.HideEmptyModels = false;
@@ -326,7 +331,7 @@ public static class XmpMetadata
         xmpMeta.Xml = "<?xpacket begin=\"\ufeff\"?>" + xmpRoot.ToString(SaveOptions.DisableFormatting) + "<?xpacket end=\"w\"?>";
     }
 
-    public static string GetXmpXmlString(Metadata metadata, bool embedStandardExifTags = false)
+    public static string GetXmpXmlString(PhotoMetadata metadata, bool embedStandardExifTags = false)
     {
         var xmpRoot = ParseOrDefaultXmp(null);
         AddRdfDescription(xmpRoot, metadata, embedStandardExifTags);

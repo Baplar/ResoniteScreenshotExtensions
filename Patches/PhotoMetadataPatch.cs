@@ -24,7 +24,7 @@ public partial class ResoniteScreenshotExtensions : ResoniteMod
         static readonly Uri DISCORD_ICON_URI = new Uri("resdb:///f6c1a66250d366d213789faefab59a9ec6ac6334e6c4be0af254680c148810dc.png");
         static readonly SemaphoreSlim _fileSemaphore = new SemaphoreSlim(1, 1);
 
-        static void PostToDiscord(Metadata metadata, string filePath)
+        static void PostToDiscord(PhotoMetadata metadata, string filePath)
         {
             if (_config == null || (_config.GetValue(DiscordWebhookUrlKey) ?? "").Length == 0) return;
 
@@ -35,14 +35,14 @@ public partial class ResoniteScreenshotExtensions : ResoniteMod
             }
             if (_config.GetValue(DiscordWebhookEmbedLocationHostKey))
             {
-                fields.Add(new EmbedField("LocationHost", SanitizeText(metadata.LocationHost.Name ?? metadata.LocationHost.Id)));
+                fields.Add(new EmbedField("LocationHost", SanitizeText(metadata.LocationHost.Target?.UserName ?? metadata.LocationHost.LinkedCloudId)));
             }
-            fields.Add(new EmbedField("TakenBy", SanitizeText(metadata.TakenBy.Name ?? metadata.TakenBy.Id)));
-            var unixTimestamp = (int)metadata.TimeTaken.ToUniversalTime().Subtract(new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+            fields.Add(new EmbedField("TakenBy", SanitizeText(metadata.TakenBy.Target?.UserName ?? metadata.TakenBy.LinkedCloudId)));
+            var unixTimestamp = (int)metadata.TimeTaken.Value.ToUniversalTime().Subtract(new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
             fields.Add(new EmbedField("TimeTaken", $"<t:{unixTimestamp}>"));
             if (_config.GetValue(DiscordWebhookEmbedUsersKey))
             {
-                fields.Add(new EmbedField("Users", metadata.UserInfos.Select(u => SanitizeText(u.User.Name ?? u.User.Id)).Aggregate((acc, curr) => $"{acc}, {curr}")));
+                fields.Add(new EmbedField("Users", metadata.UserInfos.Select(u => SanitizeText(u.User.Target?.UserName ?? u.User.LinkedCloudId)).Aggregate((acc, curr) => $"{acc}, {curr}")));
             }
 
             var client = new DiscordWebhookClient(_config?.GetValue(DiscordWebhookUrlKey) ?? "");
@@ -95,7 +95,7 @@ public partial class ResoniteScreenshotExtensions : ResoniteMod
             };
         }
 
-        static void SaveImage(Metadata metadata, string srcPath, string dstPath, ImageFormat format)
+        static void SaveImage(PhotoMetadata metadata, string srcPath, string dstPath, ImageFormat format)
         {
             bool shouldSaveMetadata = _config?.GetValue(SavePhotoMetadataToFileKey) ?? false;
             bool isLinux = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Linux);
@@ -248,7 +248,6 @@ public partial class ResoniteScreenshotExtensions : ResoniteMod
             try
             {
                 // MEMO: spawn権限のないワールドでは写真のSlotがdestroyされてしまうため、photoMetadataへの参照が確実にあるタイミングで情報を取得しておく
-                var metadata = new Metadata(__instance);
                 var tex = __instance.Slot.GetComponent<StaticTexture2D>();
                 var url = tex?.URL.Value;
                 var engine = __instance.Engine;
@@ -260,7 +259,7 @@ public partial class ResoniteScreenshotExtensions : ResoniteMod
                     var saved = false;
                     try
                     {
-                        saved = await SaveScreenshot(engine, url, metadata, timeTaken.ToLocalTime());
+                        saved = await SaveScreenshot(engine, url, __instance, timeTaken.ToLocalTime());
                     }
                     catch (Exception ex)
                     {
@@ -286,7 +285,7 @@ public partial class ResoniteScreenshotExtensions : ResoniteMod
             }
         }
 
-        static async Task<bool> SaveScreenshot(Engine engine, Uri? url, Metadata metadata, DateTime timeTaken)
+        static async Task<bool> SaveScreenshot(Engine engine, Uri? url, PhotoMetadata metadata, DateTime timeTaken)
         {
             if (url is null) return false;
 
@@ -422,14 +421,19 @@ public partial class ResoniteScreenshotExtensions : ResoniteMod
                     var tmpPath = await photoMetadata.Engine.AssetManager.GatherAssetFile(url, 100f);
                     if (tmpPath is null) return;
 
-                    PostToDiscord(new Metadata(photoMetadata), tmpPath);
+                    PostToDiscord(photoMetadata, tmpPath);
                 });
             };
         }
 
         private static string SanitizeText(string text)
         {
-            return new StringRenderTree(text).GetRawString().Replace("\\", "");
+            return ResoniteScreenshotExtensions.SanitizeText(text);
         }
+    }
+
+    public static string SanitizeText(string text)
+    {
+        return new StringRenderTree(text).GetRawString().Replace("\\", "");
     }
 }
