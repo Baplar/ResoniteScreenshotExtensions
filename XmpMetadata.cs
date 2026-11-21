@@ -184,45 +184,10 @@ public static class XmpMetadata
         }
         SetAttributeStr("Software", "Resonite Screenshot Extensions");
         SetAttributeStr("DateTime", metadata.TimeTaken.Value.ToString("yyyy:MM:dd HH:mm:ss"));
-        SetAttributeStr("ImageDescription", SerializeDescription(metadata));
+        SetAttributeStr("ImageDescription", AltTextGenerator.AltTextFromMetadata(metadata));
         SetAttributeStr("Make", metadata.CameraManufacturer);
         SetAttributeStr("Model", metadata.CameraModel);
         SetAttributeStr("Artist", metadata.TakenBy.Target?.UserName);
-    }
-
-    static string SerializeDescription(PhotoMetadata metadata)
-    {
-        // Sort alphabetically
-        string[] visibleUsers = metadata.UserInfos
-            .Select(u => UsernameFromUserRef(u.User))
-            .Order()
-            .ToArray()!;
-
-        bool isSelfie = visibleUsers.Contains(UsernameFromUserRef(metadata.TakenBy));
-        string baseText = $"A Resonite {(isSelfie ? "selfie" : "photo")} taken by {UsernameFromUserRef(metadata.TakenBy)} in {metadata.LocationName}";
-        string formattedUsers = ".";
-
-        if (visibleUsers.Length == 1)
-        {
-            if (!isSelfie)
-            {
-                formattedUsers = $", featuring {visibleUsers[0]}.";
-            }
-        }
-        else if (visibleUsers.Length == 2)
-        {
-            formattedUsers = $", with {visibleUsers[0]} and {visibleUsers[1]} together in the {(isSelfie ? "shot" : "photo")}.";
-        }
-        else if (visibleUsers.Length >= 3)
-        {
-            formattedUsers = $". {visibleUsers.Length} users are visible.\nListed alphabetically, they are: {string.Join(", ", visibleUsers)}.";
-        }
-
-        return $"{baseText}{formattedUsers}";
-    }
-
-    static string UsernameFromUserRef(UserRef user) {
-        return user.Target?.UserName ?? user.LinkedCloudId;
     }
 
     static Metadata DeserializeMetadata(XElement element)
