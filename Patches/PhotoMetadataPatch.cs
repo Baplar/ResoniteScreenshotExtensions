@@ -122,7 +122,7 @@ public partial class ResoniteScreenshotExtensions : ResoniteMod
                             isTransparent = bmp.IsTransparent;
                         }
                         byte[] origBytes = File.ReadAllBytes(srcPath);
-                        byte[] injected = MetadataInjector.InjectXmp(origBytes, format, metadata, width, height, isTransparent);
+                        byte[] injected = MetadataInjector.InjectXmp(origBytes, format, metadata, width, height, isTransparent, EmbedStandardExifTagsKey.Value);
                         File.WriteAllBytes(dstPath, injected);
                     }
                     else
@@ -168,7 +168,7 @@ public partial class ResoniteScreenshotExtensions : ResoniteMod
 
                     if (shouldSaveMetadata)
                     {
-                        finalBytes = MetadataInjector.InjectXmp(finalBytes, format, metadata, width, height, isTransparent);
+                        finalBytes = MetadataInjector.InjectXmp(finalBytes, format, metadata, width, height, isTransparent, EmbedStandardExifTagsKey.Value);
                     }
 
                     File.WriteAllBytes(dstPath, finalBytes);
@@ -200,7 +200,7 @@ public partial class ResoniteScreenshotExtensions : ResoniteMod
                             ".png" => ImageFormat.PNG,
                             ".webp" => ImageFormat.WEBP,
                             _ => format
-                        }, metadata, width, height, isTransparent);
+                        }, metadata, width, height, isTransparent, EmbedStandardExifTagsKey.Value);
                         File.WriteAllBytes(realDstPath, injected);
                     }
                     else

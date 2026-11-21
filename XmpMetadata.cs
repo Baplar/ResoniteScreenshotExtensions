@@ -172,6 +172,54 @@ public static class XmpMetadata
         SetAttribute("StereoLayout", metadata.StereoLayout);
     }
 
+    static void SerializeStandardExifMetadata(XElement element, Metadata metadata)
+    {
+        var ns = XNamespace.Get(thisModNamespaceV2);
+        void SetAttributeStr(string name, string? value)
+        {
+            if (value != null) {
+                element.SetAttributeValue(ns + name, EscapeUnicode(value));
+            }
+        }
+        SetAttributeStr("Software", "Resonite Screenshot Extensions");
+        SetAttributeStr("DateTime", metadata.TimeTaken.ToString("yyyy:MM:dd HH:mm:ss"));
+        SetAttributeStr("ImageDescription", SerializeDescription(metadata));
+        SetAttributeStr("Make", metadata.CameraManufacturer);
+        SetAttributeStr("Model", metadata.CameraModel);
+        SetAttributeStr("Artist", metadata.TakenBy.Name);
+    }
+
+    static string SerializeDescription(Metadata metadata)
+    {
+        // Sort alphabetically
+        string[] visibleUsers = metadata.UserInfos
+            .Select(u => u.User.Name)
+            .Order()
+            .ToArray()!;
+
+        bool isSelfie = visibleUsers.Contains(metadata.TakenBy.Name);
+		string baseText = $"A Resonite {(isSelfie ? "selfie" : "photo")} taken by {metadata.TakenBy.Name} in {metadata.LocationName}";
+		string formattedUsers = ".";
+
+        if (visibleUsers.Length == 1)
+        {
+            if (!isSelfie)
+            {
+                formattedUsers = $", featuring {visibleUsers[0]}.";
+            }
+        }
+        else if (visibleUsers.Length == 2)
+        {
+            formattedUsers = $", with {visibleUsers[0]} and {visibleUsers[1]} together in the {(isSelfie ? "shot" : "photo")}.";
+        }
+        else if (visibleUsers.Length >= 3)
+        {
+            formattedUsers = $". {visibleUsers.Length} users are visible.\nListed alphabetically, they are: {string.Join(", ", visibleUsers)}.";
+        }
+
+        return $"{baseText}{formattedUsers}";
+    }
+
     static Metadata DeserializeMetadata(XElement element)
     {
         var ns = XNamespace.Get(thisModNamespaceV2);
@@ -247,7 +295,7 @@ public static class XmpMetadata
         );
     }
 
-    static void AddRdfDescription(XElement xmpRoot, Metadata metadata)
+    static void AddRdfDescription(XElement xmpRoot, Metadata metadata, bool embedStandardExifTags = false)
     {
         var rdfNS = XNamespace.Get(rdfPrefixNamespace);
         var rdfName = rdfNS + "RDF";
@@ -259,6 +307,9 @@ public static class XmpMetadata
         description.SetAttributeValue(XNamespace.Xmlns + "rse", ns);
 
         SerializeMetadata(description, metadata);
+        if (embedStandardExifTags) {
+            SerializeStandardExifMetadata(description, metadata);
+        }
 
         rdf!.Add(description);
     }
@@ -275,10 +326,10 @@ public static class XmpMetadata
         xmpMeta.Xml = "<?xpacket begin=\"\ufeff\"?>" + xmpRoot.ToString(SaveOptions.DisableFormatting) + "<?xpacket end=\"w\"?>";
     }
 
-    public static string GetXmpXmlString(Metadata metadata)
+    public static string GetXmpXmlString(Metadata metadata, bool embedStandardExifTags = false)
     {
         var xmpRoot = ParseOrDefaultXmp(null);
-        AddRdfDescription(xmpRoot, metadata);
+        AddRdfDescription(xmpRoot, metadata, embedStandardExifTags);
         return "<?xpacket begin=\"\ufeff\"?>" + xmpRoot.ToString(SaveOptions.DisableFormatting) + "<?xpacket end=\"w\"?>";
     }
 

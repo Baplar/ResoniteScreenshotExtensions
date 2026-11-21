@@ -53,6 +53,9 @@ public partial class ResoniteScreenshotExtensions : ResoniteMod
     [AutoRegisterConfigKey]
     public static readonly ModConfigurationKey<bool> DiscordWebhookEmbedUsersKey =
         new ModConfigurationKey<bool>("DiscordWebhookEmbedUsers", "└ Embed users", () => true);
+    [AutoRegisterConfigKey]
+    public static readonly ModConfigurationKey<bool> EmbedStandardExifTagsKey =
+        new ModConfigurationKey<bool>("EmbedStandardExifTags", "└ Embed standard EXIF tags", () => true);
 
     private static bool _keepOriginalScreenshotFormat = false;
     private static ModConfiguration? _config;
